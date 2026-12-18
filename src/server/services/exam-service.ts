@@ -14,7 +14,7 @@ import { getQuizMedia } from "@/server/services/quiz-media-service";
 import { gradeObjectiveAnswer } from "@/server/services/quiz-grading";
 import { createPaginationMeta, resolvePagination, type PaginationInput } from "@/server/pagination";
 
-const optionBasedTypes = new Set(["PILIHAN_GANDA", "MULTI_SELECT"]);
+const optionBasedTypes = new Set(["PILIHAN_GANDA", "MULTI_SELECT", "DROPDOWN", "SKALA", "RATING"]);
 const manualReviewTypes = new Set(["SPEAKING", "WRITING", "ROLEPLAY", "ESAI"]);
 
 function normalizeText(value: string | undefined) {
