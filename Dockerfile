@@ -16,6 +16,9 @@ ENV APP_URL=http://localhost:3000
 ENV DATABASE_URL=mysql://limo:limo@localhost:3306/limo_db
 ENV SESSION_SECRET=build-time-placeholder-secret-32-chars
 ENV PRIVATE_STORAGE_PATH=/app/storage/private
+# VPS kecil (RAM 2 GB): heap default V8 hanya ~1 GB dan build Next.js OOM
+# pada fase TypeScript. Beri ruang heap khusus tahap build.
+ENV NODE_OPTIONS=--max-old-space-size=1536
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npx prisma generate
