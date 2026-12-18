@@ -10,6 +10,7 @@ type DeliveryRecord = {
   recipient: string;
   subject: string | null;
   body: string;
+  template: string;
   metadata: Prisma.JsonValue | null;
   deliveries: { attempt: number }[];
 };
@@ -20,6 +21,7 @@ const deliverySelect = {
   recipient: true,
   subject: true,
   body: true,
+  template: true,
   metadata: true,
   deliveries: { orderBy: { attempt: "desc" as const }, take: 1, select: { attempt: true } },
 };
