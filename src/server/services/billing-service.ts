@@ -8,6 +8,8 @@ import { notifyWaliForStudents } from "./notification-service.ts";
 import { getActivePaymentGateways } from "./payment-gateway-service.ts";
 import { createPaginationMeta, resolvePagination, type PaginationInput } from "../pagination.ts";
 import { pickTarifForStudent } from "../billing/pick-tarif.ts";
+import { formatRupiah } from "@/lib/money";
+import { getEnv } from "../env.ts";
 
 
 function parseDate(value: string) {
@@ -16,6 +18,17 @@ function parseDate(value: string) {
 
 function parsePeriod(value: string) {
   return new Date(`${value}-01T00:00:00.000Z`);
+}
+
+const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+function periodLabelId(period: string) {
+  const [year, month] = period.split("-").map(Number);
+  return `${MONTHS_ID[month - 1] ?? month} ${year}`;
+}
+
+function dueLabelId(date: Date) {
+  return date.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 export type TagihanListFilters = {
@@ -432,7 +445,9 @@ export async function generateMonthlyInvoices(actor: Actor | null, input: unknow
     select: {
       id: true,
       name: true,
+      nomorInduk: true,
       programId: true,
+      program: { select: { name: true } },
       enrollments: { where: { status: "ACTIVE" }, take: 1, select: { kelasId: true } },
     },
   });
@@ -440,7 +455,7 @@ export async function generateMonthlyInvoices(actor: Actor | null, input: unknow
   let created = 0;
   let skipped = 0;
   const failures: string[] = [];
-  const createdStudentIds: string[] = [];
+  const createdDetails: Array<{ tagihanId: string; siswaId: string; studentName: string; nomorInduk: string; programName: string; amount: number }> = [];
 
   for (const student of students) {
     const kelasId = student.enrollments[0]?.kelasId;
@@ -492,7 +507,7 @@ export async function generateMonthlyInvoices(actor: Actor | null, input: unknow
     }
 
     try {
-      await prisma.tagihan.create({
+      const createdTagihan = await prisma.tagihan.create({
         data: {
           siswaId: student.id,
           tarifId: tarif.id,
@@ -505,9 +520,17 @@ export async function generateMonthlyInvoices(actor: Actor | null, input: unknow
           status: "UNPAID",
           dueDate,
         },
+        select: { id: true },
       });
       created += 1;
-      createdStudentIds.push(student.id);
+      createdDetails.push({
+        tagihanId: createdTagihan.id,
+        siswaId: student.id,
+        studentName: student.name,
+        nomorInduk: student.nomorInduk,
+        programName: student.program.name,
+        amount: finalAmount,
+      });
     } catch (caught) {
       if (typeof caught === "object" && caught && "code" in caught && caught.code === "P2002") {
         skipped += 1;
@@ -530,14 +553,39 @@ export async function generateMonthlyInvoices(actor: Actor | null, input: unknow
       },
     });
 
-    await notifyWaliForStudents({
-      siswaIds: createdStudentIds,
-      template: "invoice-created",
-      subject: "Tagihan baru LIMO tersedia",
-      body: `Tagihan ${parsed.data.jenis} periode ${parsed.data.period} sudah dibuat. Buka menu Tagihan untuk melihat nominal dan instruksi pembayaran.`,
-      metadata: { period: parsed.data.period, jenis: parsed.data.jenis },
-      channels: ["email", "whatsapp"],
-    });
+    const appUrl = getEnv().APP_URL.replace(/\/+$/, "");
+    for (const detail of createdDetails) {
+      await notifyWaliForStudents({
+        siswaIds: [detail.siswaId],
+        template: "invoice-created",
+        subject: "Tagihan baru LIMO tersedia",
+        body: `Tagihan ${parsed.data.jenis} periode ${parsed.data.period} sudah dibuat. Buka menu Tagihan untuk melihat nominal dan instruksi pembayaran.`,
+        metadata: {
+          period: parsed.data.period,
+          jenis: parsed.data.jenis,
+          tagihanId: detail.tagihanId,
+          data: {
+            title: `Tagihan ${parsed.data.jenis} telah terbit`,
+            intro: `Assalamu'alaikum, Bapak/Ibu dari ${detail.studentName}`,
+            rows: [
+              { label: "Nomor Tagihan", value: detail.tagihanId, bold: true },
+              { label: "Nama Siswa", value: detail.studentName },
+              { label: "No. Induk", value: detail.nomorInduk },
+              { label: "Program", value: detail.programName },
+              { label: "Periode", value: periodLabelId(parsed.data.period) },
+              { label: "Jatuh Tempo", value: dueLabelId(dueDate) },
+            ],
+            pill: { text: "BELUM DIBAYAR", tone: "warn" },
+            items: [[`${parsed.data.jenis} — ${periodLabelId(parsed.data.period)}`, formatRupiah(detail.amount)]],
+            total: formatRupiah(detail.amount),
+            ctaUrl: `${appUrl}/wali/tagihan`,
+            ctaLabel: "Bayar Sekarang",
+            note: "Pembayaran dapat dilakukan melalui QRIS, Virtual Account, dan e-wallet melalui halaman pembayaran yang aman.",
+          },
+        },
+        channels: ["email", "whatsapp"],
+      });
+    }
   }
 
   return { created, skipped, failed: failures.length, failures, dryRun: parsed.data.dryRun };

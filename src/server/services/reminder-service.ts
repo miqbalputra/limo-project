@@ -257,7 +257,29 @@ export async function sendInvoiceReminders(input: { now?: Date; dryRun?: boolean
     const dueLabel = formatJakartaDate(tagihan.dueDate);
     const subject = `${label}: tagihan ${tagihan.jenis}`;
     const body = `Tagihan ${tagihan.jenis} periode ${formatJakartaDate(tagihan.periode)} sebesar ${formatRupiah(Number(tagihan.amount))} ${window === "OVERDUE" ? `sudah melewati jatuh tempo ${dueLabel}` : `jatuh tempo ${dueLabel}`}. Buka menu Tagihan di LIMO untuk instruksi pembayaran.`;
-    const metadata = { tagihanId: tagihan.id, siswaId: tagihan.siswaId, window, href: "/wali/tagihan", dueDate: dueLabel };
+    const metadata = {
+      tagihanId: tagihan.id,
+      siswaId: tagihan.siswaId,
+      window,
+      href: "/wali/tagihan",
+      dueDate: dueLabel,
+      data: {
+        title: `Pengingat Tagihan ${tagihan.jenis}`,
+        intro: `Assalamu'alaikum, Bapak/Ibu dari ${tagihan.siswa.name}`,
+        rows: [
+          { label: "Nomor Tagihan", value: tagihan.id, bold: true },
+          { label: "Nama Siswa", value: tagihan.siswa.name },
+          { label: "Periode", value: formatJakartaDate(tagihan.periode) },
+          { label: "Jatuh Tempo", value: dueLabel },
+        ],
+        pill: window === "OVERDUE" ? { text: "MELEWATI JATUH TEMPO", tone: "bad" } : { text: "BELUM DIBAYAR", tone: "warn" },
+        items: [[`Tagihan ${tagihan.jenis}`, formatRupiah(Number(tagihan.amount))]],
+        total: formatRupiah(Number(tagihan.amount)),
+        ctaUrl: `${getEnv().APP_URL.replace(/\/+$/, "")}/wali/tagihan`,
+        ctaLabel: "Lihat & Bayar Tagihan",
+        note: "Pembayaran dapat dilakukan melalui QRIS, Virtual Account, dan e-wallet melalui halaman tagihan.",
+      },
+    };
 
     for (const contact of contactsByStudent.get(tagihan.siswaId) || []) {
       for (const channel of activeChannels()) {

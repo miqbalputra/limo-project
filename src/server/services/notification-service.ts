@@ -29,7 +29,7 @@ export async function notifyWaliForStudents(input: {
   template: string;
   subject: string;
   body: string;
-  metadata?: Record<string, string | number | boolean | null>;
+  metadata?: Record<string, unknown>;
   dedupeKey?: string;
   channels?: Array<"email" | "whatsapp">;
   }) {
@@ -62,7 +62,7 @@ export async function notifyWaliForStudents(input: {
       subject: input.subject,
       body: input.body,
        dedupeKey: createHash("sha256").update(`${input.template}|${channel}|${recipient}|${input.dedupeKey || input.body}`).digest("hex"),
-      metadata: { ...input.metadata, siswaId: relation.siswaId },
+      metadata: { ...input.metadata, siswaId: relation.siswaId } as Prisma.InputJsonObject,
     };
   })).filter((item): item is NonNullable<typeof item> => item !== null);
 

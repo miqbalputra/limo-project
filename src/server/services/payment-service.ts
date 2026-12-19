@@ -266,7 +266,27 @@ export async function createInvoicePayment(actor: Actor, tagihanId: string, inpu
     template: "payment-created",
     subject: "Instruksi Pembayaran LIMO",
     body: `Link pembayaran Mayar untuk tagihan ${tagihan.id} telah dibuat: ${paymentUrl}`,
-    metadata: { tagihanId: tagihan.id, method: paymentMethod, provider },
+    metadata: {
+      tagihanId: tagihan.id,
+      method: paymentMethod,
+      provider,
+      data: {
+        title: "Selesaikan Pembayaran Anda",
+        intro: `Assalamu'alaikum, Bapak/Ibu dari ${tagihan.siswa.name}`,
+        rows: [
+          { label: "Nomor Tagihan", value: tagihan.id, bold: true },
+          { label: "Nama Siswa", value: tagihan.siswa.name },
+          { label: "Metode", value: paymentMethod },
+          { label: "Provider", value: provider },
+        ],
+        pill: { text: "MENUNGGU PEMBAYARAN", tone: "warn" },
+        items: [[`Tagihan ${tagihan.jenis}`, formatRupiah(Number(tagihan.amount))]],
+        total: formatRupiah(Number(tagihan.amount)),
+        ctaUrl: paymentUrl,
+        ctaLabel: "Bayar Sekarang",
+        note: "Selesaikan pembayaran melalui tautan di atas sebelum masa berlaku habis.",
+      },
+    },
     channels: ["email", "whatsapp"],
   });
 
