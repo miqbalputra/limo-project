@@ -9,7 +9,10 @@ RUN apt-get update \
 
 FROM base AS deps
 COPY package.json package-lock.json ./
-RUN npm ci
+# npm kadang melewatkan optional dep @next/swc-linux-x64-gnu sehingga
+# Turbopack gagal jalan di linux/x64 ("native bindings are not available").
+# Pasang eksplisit (no-save) agar deterministik di semua build.
+RUN npm ci && npm install --no-save @next/swc-linux-x64-gnu@16.4.3
 
 FROM base AS builder
 ENV APP_URL=http://localhost:3000
