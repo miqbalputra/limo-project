@@ -382,7 +382,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-slide,
   .animate-progress,
-  .animate-marquee,
   .animate-icon-float,
   .animate-wiggle,
   .animate-hero-zoom,

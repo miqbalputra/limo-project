@@ -1,7 +1,5 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-
 type Testimonial = {
   name: string;
   program: string;
@@ -54,22 +52,6 @@ const testimonials: Testimonial[] = [
     highlight: "mudah diikuti dan dipahami anak",
   },
 ];
-
-const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
-
-function subscribeReducedMotion(callback: () => void) {
-  const mql = window.matchMedia(reducedMotionQuery);
-  mql.addEventListener("change", callback);
-  return () => mql.removeEventListener("change", callback);
-}
-
-function useReducedMotion() {
-  return useSyncExternalStore(
-    subscribeReducedMotion,
-    () => window.matchMedia(reducedMotionQuery).matches,
-    () => false,
-  );
-}
 
 function initialsOf(name: string) {
   return name.replace(/^Ummu |^Ustadz /, "").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
@@ -126,18 +108,7 @@ function TestimonialCard({ item }: { item: Testimonial }) {
 }
 
 export function TestimonialsMarquee() {
-  const reducedMotion = useReducedMotion();
   const loop = [...testimonials, ...testimonials];
-
-  if (reducedMotion) {
-    return (
-      <div className="mx-auto mt-12 max-w-7xl px-5 lg:px-8">
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {testimonials.map((item) => <TestimonialCard key={item.name} item={item} />)}
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div
